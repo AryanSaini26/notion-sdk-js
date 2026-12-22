@@ -1,0 +1,37 @@
+name: Regression tests
+on:
+  push:
+    branches: [test-backoff-for-invalid-retry-after]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Reproduce on upstream
+        run: |
+          git restore --source=3a80c7bd3e3d672328d0fba66283c900d051fa8e -- src/Client.ts
+          if npx jest test/Client.test.ts --runInBand -t "uses back-off for invalid retry-after" > /tmp/before.log 2>&1; then echo "Already passes on upstream"; exit 1; fi
+          tail -55 /tmp/before.log
+          grep -F -- 'Expected number of calls: 1' /tmp/before.log
+          git restore --source=HEAD -- src/Client.ts
+      - name: Test the change
+        run: |
+          npx jest test/Client.test.ts --runInBand -t "uses back-off for invalid retry-after"
+      - name: Verify project
+        run: |
+          git diff --check 3a80c7bd3e3d672328d0fba66283c900d051fa8e HEAD -- src/Client.ts test/Client.test.ts
+          npm run build
+          npm run lint
+          npm test -- --runInBand
+          git worktree add --detach "$RUNNER_TEMP/baseline" 3a80c7bd3e3d672328d0fba66283c900d051fa8e
+          npm run check:compatibility -- "$RUNNER_TEMP/baseline/src/index.ts"
