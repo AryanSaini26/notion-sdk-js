@@ -30,6 +30,7 @@ jobs:
       - name: Verify project
         run: |
           git diff --check 3a80c7bd3e3d672328d0fba66283c900d051fa8e HEAD -- src/Client.ts test/Client.test.ts
+          rm .github/workflows/verify-regression.yml
           npm run build
           npm run lint
           npm test -- --runInBand
